@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+reports/*
+!reports/wer_curve.png
+data/
+*.parquet
+*.tgz
+.venv/
+demo.log
+demo.err
