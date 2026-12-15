@@ -100,7 +100,7 @@ cat reports/demo/report.md</code></pre>
 </div>
 
 <script>
-const D = {"n": 2620, "device": "BW", "wer": {"clean": 0.1794, "white@10": 0.1924, "white@5": 0.2267}, "rows": [{"cond": "clean", "sub": 8031, "del": 1261, "ins": 142}, {"cond": "white@10", "sub": 8553, "del": 1316, "ins": 248}, {"cond": "white@5", "sub": 9867, "del": 1551, "ins": 502}]};
+const D = {"n": 2620, "device": "BW", "wer": {"clean": 0.1794, "white@10": 0.1924, "white@5": 0.2267, "babble@5": 0.2779, "reverb@0.5": 0.2017, "far@0.5:10": 0.3156}, "rows": [{"cond": "clean", "sub": 8031, "del": 1261, "ins": 142}, {"cond": "white@10", "sub": 8553, "del": 1316, "ins": 248}, {"cond": "white@5", "sub": 9867, "del": 1551, "ins": 502}, {"cond": "babble@5", "sub": 11136, "del": 2250, "ins": 1223}, {"cond": "reverb@0.5", "sub": 8951, "del": 1360, "ins": 294}, {"cond": "far@0.5:10", "sub": 13425, "del": 2105, "ins": 1061}]};
 const ORDER = Object.keys(D.wer);
 const P = {sub:'--hot',del:'--warm',ins:'--cool'};
 
