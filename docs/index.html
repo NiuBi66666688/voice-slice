@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>voice-slice · ASR 退化切片</title>
+<style>
+:root{--bg:#0f1115;--panel:#191c23;--line:#2a2f3a;--fg:#e6e8ee;--dim:#8b94a7;--hot:#e05252;--warm:#e0a352;--cool:#5b9dd9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:48px 24px 80px}
+h1{font-size:30px;margin:0 0 8px;letter-spacing:-.5px}
+.sub{color:var(--dim);margin-bottom:32px}
+.lead{font-size:17px;line-height:1.7;border-left:3px solid var(--hot);padding-left:16px;margin:28px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin:20px 0}
+.card h2{font-size:15px;margin:0 0 14px;color:var(--dim);font-weight:600;letter-spacing:.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{background:#232833;border:1px solid var(--line);color:var(--fg);padding:7px 14px;border-radius:999px;cursor:pointer;font-size:13px;transition:.15s}
+.chip:hover{border-color:#3d4557}.chip.on{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:600}
+.big{font-size:44px;font-weight:700;line-height:1;letter-spacing:-1px}
+.big small{font-size:16px;color:var(--dim);font-weight:400;margin-left:8px}
+.row{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-end}
+.sdi{flex:1;min-width:240px}
+.bar{height:10px;border-radius:5px;display:flex;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%}
+.tag{font-size:12px;color:var(--dim);margin-bottom:4px}
+svg{width:100%;height:auto;display:block}
+pre{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#a8d5a2}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:600;font-size:12px;letter-spacing:.5px}
+.foot{color:var(--dim);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
+a{color:var(--cool)}
+</style></head><body><div class="wrap">
+
+<h1>voice-slice</h1>
+<div class="sub">语音识别在退化条件下的失效切片 · 2,620 条 LibriSpeech · 国产 DCU (异构加速卡 BW 64GB)</div>
+
+<div class="lead">
+2620 条 LibriSpeech 测试音频，五小时四十分钟。我只动两个变量：信噪比和噪声类型。<br>
+结果不是一条平缓下滑的线，是几级台阶——人声干扰比白噪声狠，混响加噪声直接掉一半。
+</div>
+
+<div class="card">
+  <h2>点一下，看这一档发生了什么</h2>
+  <div class="chips" id="chips"></div>
+  <div class="row">
+    <div><div class="big" id="big">–</div><div class="tag" style="margin-top:6px">词错误率 WER</div></div>
+    <div class="sdi">
+      <div class="tag">错误构成（替换 / 删除 / 插入）</div>
+      <div class="bar" id="bar"><i id="bs" style="background:var(--hot)"></i><i id="bd" style="background:var(--warm)"></i><i id="bi" style="background:var(--cool)"></i></div>
+      <div style="display:flex;gap:18px;margin-top:8px;font-size:12px;color:var(--dim)">
+        <span><b style="color:var(--hot)" id="ns">–</b> 替换</span>
+        <span><b style="color:var(--warm)" id="nd">–</b> 删除</span>
+        <span><b style="color:var(--cool)" id="ni">–</b> 插入</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>全部条件</h2>
+  <svg id="chart" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid meet"></svg>
+</div>
+
+<div class="card">
+  <h2>几件我没算到的事</h2>
+  <table>
+    <tr><th>现象</th><th>实测</th><th>我的解释（未验证）</th></tr>
+    <tr><td>beam 越大反而越差</td><td>beam 1/5/10 → 21.9% / 24.5% / 27.9%，时间多 67%</td><td>句子短，beam 没发挥空间，长度惩罚又压短了长句</td></tr>
+    <tr><td>换后端差 6 个点</td><td>同 73 条：CPU int8 35.4%，卡上 fp16 41.5%（babble@5）</td><td>量化损失比我预想的大，报数必须写后端</td></tr>
+    <tr><td>批量甜点在 16</td><td>0.37 → 6.10 条/秒，到 32 只涨 17%</td><td>再往上显存换不来吞吐</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2>三分钟复现</h2>
+<pre><code>git clone https://github.com/NiuBi66666688/voice-slice
+cd voice-slice
+pip install -r requirements.txt
+
+# 用自带样例（73 条）跑一遍
+python -m voiceslice.run --data data/ls-dummy.parquet --limit 20 --out reports/demo
+cat reports/demo/report.md</code></pre>
+  <div class="tag" style="margin-top:12px">换自己的数据：<code>--data</code> 指向文件夹，里面放 <code>*.wav</code> 和同名 <code>*.txt</code>。</div>
+</div>
+
+<div class="card">
+  <h2>怎么魔改</h2>
+  <table>
+    <tr><th>想改什么</th><th>改哪里</th><th>一行就够</th></tr>
+    <tr><td>换模型</td><td><code>--model</code></td><td><code>--model medium</code></td></tr>
+    <tr><td>换噪声</td><td><code>voiceslice/degrade.py</code></td><td>改 <code>babble()</code> 里的叠层数</td></tr>
+    <tr><td>加指标</td><td><code>voiceslice/metrics.py</code></td><td>照 <code>error_breakdown</code> 写一个</td></tr>
+    <tr><td>换切片维度</td><td><code>tools/gpu_matrix.py</code></td><td>把 snr 循环改成口音/语速分桶</td></tr>
+  </table>
+</div>
+
+<div class="foot" id="foot">
+  数据：LibriSpeech test-clean（CC BY 4.0）· 模型：Whisper-small · 设备：异构加速卡 BW 64GB / DTK 25.04<br>
+  代码 MIT · <a href="https://github.com/NiuBi66666688/voice-slice">GitHub</a>
+</div>
+</div>
+
+<script>
+const D = {"n": 2620, "device": "BW", "wer": {"clean": 0.1794, "white@10": 0.1924, "white@5": 0.2267}, "rows": [{"cond": "clean", "sub": 8031, "del": 1261, "ins": 142}, {"cond": "white@10", "sub": 8553, "del": 1316, "ins": 248}, {"cond": "white@5", "sub": 9867, "del": 1551, "ins": 502}]};
+const ORDER = Object.keys(D.wer);
+const P = {sub:'--hot',del:'--warm',ins:'--cool'};
+
+function drawChips(){
+  const c = document.getElementById('chips');
+  ORDER.forEach((k,i)=>{
+    const b = document.createElement('button');
+    b.className = 'chip' + (i===0?' on':'');
+    b.textContent = k;
+    b.onclick = ()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');show(k)};
+    c.appendChild(b);
+  });
+}
+
+function show(k){
+  const r = D.rows.find(x=>x.cond===k);
+  const w = D.wer[k];
+  document.getElementById('big').innerHTML = (w*100).toFixed(1)+'<small>%</small>';
+  const tot = r.sub+r.del+r.ins || 1;
+  document.getElementById('bs').style.width = (r.sub/tot*100)+'%';
+  document.getElementById('bd').style.width = (r.del/tot*100)+'%';
+  document.getElementById('bi').style.width = (r.ins/tot*100)+'%';
+  document.getElementById('ns').textContent = r.sub.toLocaleString();
+  document.getElementById('nd').textContent = r.del.toLocaleString();
+  document.getElementById('ni').textContent = r.ins.toLocaleString();
+}
+
+function drawChart(){
+  const svg = document.getElementById('chart');
+  const W=800,H=260,pad=40;
+  const vals = ORDER.map(k=>D.wer[k]);
+  const max = Math.max(...vals)*1.15;
+  const bw = (W-pad*2)/ORDER.length;
+  let h='';
+  ORDER.forEach((k,i)=>{
+    const v=vals[i], bh=(H-pad*2)*v/max, x=pad+i*bw+bw*0.18, y=H-pad-bh, w=bw*0.64;
+    h+=`<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="4" fill="${i===0?'#5b9dd9':'#e05252'}" opacity="${0.55+0.45*v/max}"/>`;
+    h+=`<text x="${x+w/2}" y="${y-8}" fill="#e6e8ee" font-size="12" text-anchor="middle">${(v*100).toFixed(1)}%</text>`;
+    h+=`<text x="${x+w/2}" y="${H-pad+18}" fill="#8b94a7" font-size="11" text-anchor="middle">${k}</text>`;
+  });
+  h+=`<line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#2a2f3a"/>`;
+  svg.innerHTML=h;
+}
+
+drawChips(); show(ORDER[0]); drawChart();
+</script></body></html>

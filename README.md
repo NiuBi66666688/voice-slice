@@ -1,10 +1,18 @@
 # voice-slice
 
-给语音识别做失效切片：同一批音频，按信噪比一档一档加噪，看 WER 在哪档开始塌。
+2620 条 LibriSpeech，六种退化条件，在国产加速卡上跑一遍，看 Whisper 从哪一档开始撑不住。
 
-![WER vs noise](reports/wer_curve.png)
+![WER](reports/wer_curve.png)
+
+数字和过程写在 [docs/REPORT.md](docs/REPORT.md)，带交互的版本在 [docs/index.html](docs/index.html)。
 
 ## 数字
+
+<!-- MATRIX:START -->
+跑完会自动填（先占位）
+<!-- MATRIX:END -->
+
+旧的单维结果：
 
 LibriSpeech 的 73 条英文音频，faster-whisper small，int8，CPU 8 线程，beam=5：
 
